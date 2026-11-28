@@ -1,7 +1,7 @@
 import * as v from 'valibot'
 
 import type { SceneNode } from '@open-pencil/scene-graph'
-import { newStrokeGeometry } from '@open-pencil/scene-graph/node-defaults'
+import { newStrokeGeometry, SIDE_STROKE_TYPES } from '@open-pencil/scene-graph/node-defaults'
 
 import {
   assertProxyEditable,
@@ -49,10 +49,17 @@ const INDEPENDENT_WEIGHT_PROPERTIES = {
   borderLeftWeight: 'strokeLeftWeight'
 } as const satisfies Record<IndependentWeightField, string>
 
+/** Whether the layer's sides keep weights of their own, or it has no sides to give one. */
+function sidesSetApart(node: SceneNode): boolean {
+  return node.independentStrokeWeights || !SIDE_STROKE_TYPES.has(node.type)
+}
+
 function independentWeight(internals: NodeProxyInternals, field: IndependentWeightField) {
   return {
     get(this: ProxyThis): number {
-      return raw(this, internals)[field]
+      const node = raw(this, internals)
+      // Sides that share the stroke's weight each read it, as in Figma.
+      return sidesSetApart(node) ? node[field] : node.strokeWeight
     },
     set(this: ProxyThis, value: unknown) {
       const weight = finiteNumber(value, INDEPENDENT_WEIGHT_PROPERTIES[field])
@@ -64,13 +71,22 @@ function independentWeight(internals: NodeProxyInternals, field: IndependentWeig
 
 export function installStrokeNodeProxyAccessors(
   prototype: object,
-  internals: NodeProxyInternals
+  internals: NodeProxyInternals,
+  mixed: symbol
 ): void {
   Object.defineProperties(prototype, {
     // Figma keeps stroke weight and alignment on the node, with or without strokes.
     strokeWeight: {
-      get(this: ProxyThis): number {
-        return newStrokeGeometry(raw(strokeOwner(this, internals), internals)).weight
+      get(this: ProxyThis): number | symbol {
+        const node = raw(strokeOwner(this, internals), internals)
+        const weight = newStrokeGeometry(node).weight
+        if (!node.independentStrokeWeights || !SIDE_STROKE_TYPES.has(node.type)) return weight
+        // Sides set apart read as one weight while they agree, as corner radii do in Figma.
+        const { borderTopWeight, borderRightWeight, borderBottomWeight, borderLeftWeight } = node
+        const agree = [borderRightWeight, borderBottomWeight, borderLeftWeight].every(
+          (side) => side === borderTopWeight
+        )
+        return agree ? borderTopWeight : mixed
       },
       set(this: ProxyThis, value: unknown) {
         const weight = finiteNumber(value, 'strokeWeight')
