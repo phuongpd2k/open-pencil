@@ -6,6 +6,7 @@ import { bytesToHex } from '@noble/hashes/utils.js'
 import { compact } from 'es-toolkit/array'
 
 import type { Effect as KiwiEffect, NodeChange } from '@open-pencil/kiwi/fig/codec'
+import { guidToString } from '@open-pencil/kiwi/fig/guid'
 import type {
   ComponentPropertyDefinition,
   ComponentPropertyReferenceField,
@@ -658,8 +659,14 @@ function applyPropertyDefinitions(
   // The saved definitions lack the ones a set's variants added since, which their copies link
   // to, so the set writes them all.
   const variantsAdded = definitions.length > node.componentPropertyDefinitions.length
+  // The saved definitions also keep the GUIDs they were read with. Written outside the archive, a
+  // property takes another GUID when Figma cannot read its own, which every reference then names.
+  const renamed = definitions.some(
+    (def) => guidToString(getOrCreatePropertyGuid(context, def.id, localIdCounter)) !== def.id
+  )
   if (
     variantsAdded ||
+    renamed ||
     shouldSerializeRawBackedField(node, 'componentPropDefs', componentPropDefs.length > 0)
   )
     nc.componentPropDefs = componentPropDefs
