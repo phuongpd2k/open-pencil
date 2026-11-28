@@ -216,3 +216,47 @@ test('a root swap drops the old fill style link along with the old paint', () =>
   expect(badge.fillPaints).toEqual(paint(1))
   expect(badge.styleIdForFill).toEqual(doneStyle)
 })
+
+// Figma desktop, 2026-11-28: a nested instance whose record keeps the fill and stroke of the
+// variant it was placed with, swapped to another variant by the instance around it, draws the
+// replacement's fill and stroke.
+test('a root swap takes the replacement stroke as it takes the replacement fill', () => {
+  const paint = (r: number, g: number): NonNullable<NodeChange['strokePaints']> => [
+    { type: 'SOLID', color: { r, g, b: 0, a: 1 }, visible: true, opacity: 1 }
+  ]
+  const red = paint(1, 0),
+    green = paint(0, 1),
+    yellow = paint(1, 1)
+  const changes = [
+    { guid: guid(1), type: 'SYMBOL', fillPaints: red, strokePaints: red },
+    { guid: guid(2), type: 'SYMBOL', fillPaints: green, strokePaints: green },
+    { guid: guid(3), type: 'SYMBOL' },
+    {
+      guid: guid(4),
+      type: 'INSTANCE',
+      parentIndex: { guid: guid(3), position: '!' },
+      fillPaints: red,
+      strokePaints: red,
+      symbolData: { symbolID: guid(1) }
+    },
+    {
+      guid: guid(5),
+      type: 'INSTANCE',
+      symbolData: {
+        symbolID: guid(3),
+        symbolOverrides: [{ guidPath: { guids: [guid(4)] }, overriddenSymbolID: guid(2) }]
+      }
+    }
+  ] as NodeChange[]
+  const nested = () => interpretInstance(changes, '1:5').children[0]
+  expect(nested().properties.fillPaints).toEqual(green)
+  expect(nested().properties.strokePaints).toEqual(green)
+  const outer = symbolDataOf(changes[4])
+  if (!outer) throw new Error('Missing swap owner')
+  outer.symbolOverrides = [
+    { guidPath: { guids: [guid(4)] }, overriddenSymbolID: guid(2), strokePaints: yellow }
+  ]
+  expect(nested().properties.strokePaints).toEqual(yellow)
+  outer.symbolOverrides = []
+  expect(nested().properties.strokePaints).toEqual(red)
+})

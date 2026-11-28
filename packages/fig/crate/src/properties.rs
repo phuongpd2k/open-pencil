@@ -100,7 +100,13 @@ fn keeps(layer: &Layer, field: NodeField) -> bool {
     let only = layer.only;
     let kept = !(only & INHERITED != 0 && UNINHERITED.contains(&field))
         && !(only & SWAPPED_PAINT != 0
-            && matches!(field, NodeField::FillPaints | NodeField::StyleIdForFill))
+            && matches!(
+                field,
+                NodeField::FillPaints
+                    | NodeField::StyleIdForFill
+                    | NodeField::StrokePaints
+                    | NodeField::StyleIdForStrokeFill
+            ))
         && (only & SCALED == 0 || SCALED_FIELDS.contains(&field))
         && (only & SIZE == 0 || field == NodeField::Size)
         && (only & MODES == 0 || field == NodeField::VariableModeBySetMap);
