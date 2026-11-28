@@ -173,7 +173,7 @@ export abstract class FigmaNodeMembers {
   declare resetOverrides: () => void
   declare removeOverrides: () => void
 
-  declare strokeWeight: number
+  declare strokeWeight: number | symbol
   declare strokeAlign: string
   declare dashPattern: readonly number[]
   declare strokeCap: string

@@ -298,7 +298,7 @@ describe('FigmaAPI stroke properties', () => {
   test('strokeBottomWeight getter returns borderBottomWeight', () => {
     const api = new FigmaAPI(new SceneGraph())
     const frame = api.createFrame()
-    graphOf(api).updateNode(frame.id, { borderBottomWeight: 7 })
+    graphOf(api).updateNode(frame.id, { borderBottomWeight: 7, independentStrokeWeights: true })
     expect(frame.strokeBottomWeight).toBe(7)
   })
 
@@ -338,5 +338,34 @@ describe('FigmaAPI stroke properties', () => {
 
     const raw = getNodeOrThrow(graphOf(api), frame.id)
     expect(raw.independentStrokeWeights).toBe(true)
+  })
+
+  // Figma desktop, 2026-11-28: a frame with a 1px stroke reads 1 on each side, and one whose
+  // top is 1 and other sides 0 reads `figma.mixed` as its `strokeWeight`.
+  test('sides that share the stroke weight each read it', () => {
+    const api = new FigmaAPI(new SceneGraph())
+    const frame = api.createFrame()
+    frame.strokeWeight = 3
+    expect([
+      frame.strokeTopWeight,
+      frame.strokeRightWeight,
+      frame.strokeBottomWeight,
+      frame.strokeLeftWeight
+    ]).toEqual([3, 3, 3, 3])
+    expect(frame.strokeWeight).toBe(3)
+  })
+
+  test('strokeWeight reads mixed while the sides differ, and one weight once they agree', () => {
+    const api = new FigmaAPI(new SceneGraph())
+    const frame = api.createFrame()
+    frame.strokeWeight = 1
+    frame.strokeRightWeight = 0
+    frame.strokeBottomWeight = 0
+    frame.strokeLeftWeight = 0
+    expect(frame.strokeTopWeight).toBe(1)
+    // `api.mixed` widens to `symbol`, so the matcher is typed to accept either side.
+    expect<number | symbol>(frame.strokeWeight).toBe(api.mixed)
+    frame.strokeTopWeight = 0
+    expect<number | symbol>(frame.strokeWeight).toBe(0)
   })
 })
