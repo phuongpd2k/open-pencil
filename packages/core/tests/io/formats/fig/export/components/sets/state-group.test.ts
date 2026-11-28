@@ -10,6 +10,7 @@ import {
 } from '#core-tests/helpers/fig/component-sets'
 
 import { FigmaAPI, type FigmaComponentSetNode } from '@open-pencil/core/figma-api'
+import { extractExportGraph } from '@open-pencil/core/io'
 import { exportFigFile } from '@open-pencil/core/io/formats/fig'
 import { parseFigBuffer } from '@open-pencil/fig'
 import { initCodec, type NodeChange } from '@open-pencil/kiwi/fig/codec'
@@ -125,5 +126,24 @@ describe('saving variants edited in a set read from a .fig', () => {
     const { set } = savedVariants(patched)
     const state = definitionsOf(set).find((definition) => definition.name === 'State')
     expect(state?.id).toEqual(KIT_PROPERTY)
+  })
+
+  // Figma (desktop, 2026-11-28) reads `Property 1=1` on an instance of such a variant. A page
+  // exported on its own has no archive, so a property GUID past 31 bits is replaced, and the set
+  // must be written under the GUID its variants' specs then name.
+  test('a page exported on its own keeps each variant’s values under its set’s properties', async () => {
+    const graph = await open(await kitStyleArchive())
+    const page = expectDefined(graph.getPages()[0], 'page')
+    const saved = await exportFigFile(
+      extractExportGraph(graph, { scope: 'page', pageId: page.id }).graph
+    )
+
+    const { variants } = savedVariants(saved)
+    expect(variants.map((variant) => variant.specs)).toEqual([{ State: 'Off' }, { State: 'On' }])
+    const reopened = await open(saved)
+    const values = [...reopened.nodes.values()]
+      .filter((node) => node.type === 'COMPONENT')
+      .map((node) => node.componentPropertyValues)
+    expect(values).toEqual([{ State: 'Off' }, { State: 'On' }])
   })
 })
