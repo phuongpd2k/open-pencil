@@ -304,13 +304,17 @@ function convertCornerProps(
   | 'independentCorners'
   | 'cornerSmoothing'
 > {
+  const independentCorners = nc.rectangleCornerRadiiIndependent ?? false
+  // Figma leaves a corner whose radius is 0 out of the record, and keeps the uniform radius the
+  // layer had before its corners were set apart, so an absent independent corner is square.
+  const absentCorner = independentCorners ? 0 : (nc.cornerRadius ?? 0)
   return {
     cornerRadius: nc.cornerRadius ?? 0,
-    topLeftRadius: nc.rectangleTopLeftCornerRadius ?? nc.cornerRadius ?? 0,
-    topRightRadius: nc.rectangleTopRightCornerRadius ?? nc.cornerRadius ?? 0,
-    bottomRightRadius: nc.rectangleBottomRightCornerRadius ?? nc.cornerRadius ?? 0,
-    bottomLeftRadius: nc.rectangleBottomLeftCornerRadius ?? nc.cornerRadius ?? 0,
-    independentCorners: nc.rectangleCornerRadiiIndependent ?? false,
+    topLeftRadius: nc.rectangleTopLeftCornerRadius ?? absentCorner,
+    topRightRadius: nc.rectangleTopRightCornerRadius ?? absentCorner,
+    bottomRightRadius: nc.rectangleBottomRightCornerRadius ?? absentCorner,
+    bottomLeftRadius: nc.rectangleBottomLeftCornerRadius ?? absentCorner,
+    independentCorners,
     cornerSmoothing: nc.cornerSmoothing ?? 0
   }
 }
