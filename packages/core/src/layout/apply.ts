@@ -6,6 +6,7 @@ import type { Vector } from '@open-pencil/scene-graph/primitives'
 import { constrainedChildRect, flipChanges } from '@open-pencil/scene-graph/resize'
 import type { LayoutNode } from '@open-pencil/taffy'
 
+import { isTurned, turnedLeafBox } from './axis-sizing'
 import { keepsSavedLayout, usesDetachedDerivedLayout } from './derived'
 import { laidOutFlowBox } from './flow-edges'
 import { layoutPadding, ratioRoomShift } from './node'
@@ -262,16 +263,38 @@ function updateChildFromLayout(
   const savedFig = keepsSaved && child.source.format === 'fig'
   const preservesImportedFrameGeometry =
     savedFig && frame.source.format === 'fig' && (child.type === 'FRAME' || child.type === 'LINE')
-  const preservesImportedPosition =
-    preservesImportedFrameGeometry || (savedFig && Math.abs(child.rotation) > 0.001)
+  const preservesImportedPosition = preservesImportedFrameGeometry || (savedFig && isTurned(child))
+  // Layout placed the box around a turned layer; the layer keeps its size, centred in that box.
+  const box = turnedLeafBox(child)
+  const keepsSize = preservesImportedFrameGeometry || box !== null
+  const boxOrigin = box
+    ? {
+        x: origin.x + (box.width - child.width) / 2,
+        y: origin.y + (box.height - child.height) / 2
+      }
+    : origin
   writeLayoutGeometry(
     graph,
     child.id,
     {
-      x: computedChildPosition(child, item, 'x', origin.x, preservesImportedPosition, keepsSaved),
-      y: computedChildPosition(child, item, 'y', origin.y, preservesImportedPosition, keepsSaved),
-      width: computedChildSize(child, item, 'width', preservesImportedFrameGeometry, keepsSaved),
-      height: computedChildSize(child, item, 'height', preservesImportedFrameGeometry, keepsSaved)
+      x: computedChildPosition(
+        child,
+        item,
+        'x',
+        boxOrigin.x,
+        preservesImportedPosition,
+        keepsSaved
+      ),
+      y: computedChildPosition(
+        child,
+        item,
+        'y',
+        boxOrigin.y,
+        preservesImportedPosition,
+        keepsSaved
+      ),
+      width: computedChildSize(child, item, 'width', keepsSize, keepsSaved),
+      height: computedChildSize(child, item, 'height', keepsSize, keepsSaved)
     },
     computeLayout
   )

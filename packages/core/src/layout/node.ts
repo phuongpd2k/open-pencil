@@ -12,6 +12,8 @@ import {
   LayoutNode
 } from '@open-pencil/taffy'
 
+import { turnedLeafBox } from './axis-sizing'
+
 /**
  * A layout node with auto layout's defaults where they differ from CSS's, as Figma lays layers
  * out: children stack in a column and never shrink below their size, wrapped lines pack at the
@@ -70,8 +72,7 @@ export function configureNonTextLeaf(
   isRow: boolean,
   stretchCross: boolean
 ): void {
-  const w = child.width
-  const h = child.height
+  const { width: w, height: h } = turnedLeafBox(child) ?? child
 
   if (child.layoutGrow > 0) {
     item.style.flexGrow = child.layoutGrow

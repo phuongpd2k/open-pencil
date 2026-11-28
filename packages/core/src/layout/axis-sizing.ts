@@ -1,8 +1,19 @@
 import type { LayoutSizing, SceneGraph, SceneNode } from '@open-pencil/scene-graph'
+import { rotatedBBox } from '@open-pencil/scene-graph/geometry'
 import { layoutSizing } from '@open-pencil/scene-graph/layout'
+import type { Size } from '@open-pencil/scene-graph/primitives'
 import type { LayoutNode } from '@open-pencil/taffy'
 
 type Axis = 'width' | 'height'
+
+/** Rotations below this, in degrees, are rounding left by a file's transform. */
+const TURN_EPSILON = 0.001
+/** Sines and cosines of a quarter turn leave an extent this far from a whole number. */
+const BOX_PRECISION = 1e6
+
+function snapped(extent: number): number {
+  return Math.round(extent * BOX_PRECISION) / BOX_PRECISION
+}
 
 /**
  * A Fill child along the axis its parent hugs keeps its own size there, as Figma lays it out: the
@@ -35,6 +46,21 @@ export function asFlatLeaf(child: SceneNode, parent: SceneNode): SceneNode {
     layoutGrow: main === 0 ? 0 : child.layoutGrow,
     layoutAlignSelf: cross === 0 ? align : child.layoutAlignSelf
   }
+}
+
+/** Whether a layer is turned far enough for its box to differ from its own width and height. */
+export function isTurned(node: SceneNode): boolean {
+  return Math.abs(node.rotation) > TURN_EPSILON
+}
+
+/**
+ * The room a turned layer with no layout of its own takes in its parent's layout: the box around
+ * it, as Figma lays it out, so a line turned upright takes no width along a row.
+ */
+export function turnedLeafBox(node: SceneNode): Size | null {
+  if (!isTurned(node) || node.type === 'TEXT' || node.layoutMode !== 'NONE') return null
+  const box = rotatedBBox(0, 0, node.width, node.height, node.rotation)
+  return { width: snapped(box.right - box.left), height: snapped(box.bottom - box.top) }
 }
 
 /** The fields that set how a layer sizes in its parent's layout. */
